@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 [DisallowMultipleComponent]
-[RequireComponent(typeof(BlockPuzzleView))]
+[RequireComponent(typeof(BlockPuzzleView), typeof(BlockPuzzleHud))]
 public sealed class BlockPuzzleGame : MonoBehaviour
 {
     [Header("Board")]
@@ -14,6 +14,14 @@ public sealed class BlockPuzzleGame : MonoBehaviour
     [SerializeField, Min(0.01f)] private float softDropInterval = 0.055f;
     [SerializeField, Min(0.01f)] private float moveRepeatDelay = 0.16f;
     [SerializeField, Min(0.01f)] private float moveRepeatInterval = 0.055f;
+    [SerializeField, Min(1)] private int linesPerSpeedUp = 10;
+    [SerializeField, Range(0.1f, 0.99f)] private float fallIntervalMultiplier = 0.9f;
+
+    [Header("Scoring")]
+    [SerializeField, Min(0)] private int oneLineScore = 100;
+    [SerializeField, Min(0)] private int twoLineScore = 300;
+    [SerializeField, Min(0)] private int threeLineScore = 500;
+    [SerializeField, Min(0)] private int fourLineScore = 800;
 
     private const int Empty = 0;
     private const int LinePiece = 1;
@@ -35,11 +43,16 @@ public sealed class BlockPuzzleGame : MonoBehaviour
     private int bagIndex;
     private int[,] lockedCells;
     private BlockPuzzleView view;
+    private BlockPuzzleHud hud;
     private Vector2Int[] fallingCells = new Vector2Int[4];
     private Vector2Int[] rotatedCells = new Vector2Int[4];
     private Vector2Int origin;
     private int piece;
+    private int nextPiece;
+    private long score;
+    private int clearedLines;
     private bool gameOver;
+    private float currentFallInterval;
     private float fallProgress;
     private int moveDirection;
     private float moveTimeRemaining;
@@ -48,10 +61,25 @@ public sealed class BlockPuzzleGame : MonoBehaviour
     {
         lockedCells = new int[width, height];
         view = GetComponent<BlockPuzzleView>();
-        view.Initialize(width, height);
+        hud = GetComponent<BlockPuzzleHud>();
+        view.Initialize(width, height, hud);
+        hud.Initialize(RestartGame);
+        RestartGame();
+    }
+
+    private void RestartGame()
+    {
+        System.Array.Clear(lockedCells, 0, lockedCells.Length);
+        score = 0;
+        clearedLines = 0;
+        currentFallInterval = fallInterval;
+        moveDirection = 0;
+        moveTimeRemaining = 0f;
         bagIndex = pieceBag.Length;
+        nextPiece = TakeNextPiece();
         SpawnPiece();
         RefreshView();
+        RefreshHud();
     }
 
     private void Update()
@@ -77,7 +105,7 @@ public sealed class BlockPuzzleGame : MonoBehaviour
         if (keyboard != null && keyboard.downArrowKey.wasPressedThisFrame)
             fallProgress = 1f;
         else
-            fallProgress += deltaTime / (softDrop ? softDropInterval : fallInterval);
+            fallProgress += deltaTime / (softDrop ? softDropInterval : currentFallInterval);
 
         while (fallProgress >= 1f)
         {
@@ -190,11 +218,15 @@ public sealed class BlockPuzzleGame : MonoBehaviour
             lockedCells[cell.x, cell.y] = piece;
         }
 
-        ClearFullRows();
+        int clearedNow = ClearFullRows();
+        if (clearedNow > 0)
+            ApplyLineClear(clearedNow);
+
         SpawnPiece();
+        RefreshHud();
     }
 
-    private void ClearFullRows()
+    private int ClearFullRows()
     {
         // 아래에서부터 남길 줄을 모으면 연속으로 가득 찬 줄도 한 번에 없앨 수 있다.
         int writeRow = 0;
@@ -217,6 +249,27 @@ public sealed class BlockPuzzleGame : MonoBehaviour
             for (int x = 0; x < width; x++)
                 lockedCells[x, y] = Empty;
         }
+
+        return height - writeRow;
+    }
+
+    private void ApplyLineClear(int clearedNow)
+    {
+        score += clearedNow switch
+        {
+            1 => oneLineScore,
+            2 => twoLineScore,
+            3 => threeLineScore,
+            4 => fourLineScore,
+            _ => 0
+        };
+        clearedLines += clearedNow;
+
+        // 누적 줄 수로 속도 단계를 정하고, 일반 낙하는 빠른 낙하 속도에 점차 가까워진다.
+        int speedSteps = clearedLines / linesPerSpeedUp;
+        float slowDownFactor = Mathf.Pow(fallIntervalMultiplier, speedSteps);
+        float fastestInterval = Mathf.Min(softDropInterval, fallInterval);
+        currentFallInterval = Mathf.Lerp(fastestInterval, fallInterval, slowDownFactor);
     }
 
     private bool IsFullRow(int y)
@@ -230,7 +283,7 @@ public sealed class BlockPuzzleGame : MonoBehaviour
         return true;
     }
 
-    private void SpawnPiece()
+    private int TakeNextPiece()
     {
         // 일곱 종류를 한 번씩 뽑은 다음 다시 섞는다.
         if (bagIndex == pieceBag.Length)
@@ -244,15 +297,27 @@ public sealed class BlockPuzzleGame : MonoBehaviour
             bagIndex = 0;
         }
 
-        piece = pieceBag[bagIndex++];
+        return pieceBag[bagIndex++];
+    }
+
+    private void SpawnPiece()
+    {
+        piece = nextPiece;
         Shapes[piece - 1].CopyTo(fallingCells, 0);
         origin = new Vector2Int((width - 1) / 2, height - 2);
         fallProgress = 0f;
         gameOver = !CanPlace(fallingCells, origin);
+        if (!gameOver)
+            nextPiece = TakeNextPiece();
     }
 
     private void RefreshView()
     {
         view.Draw(lockedCells, fallingCells, origin, piece, gameOver);
+    }
+
+    private void RefreshHud()
+    {
+        hud.Draw(score, clearedLines, Shapes[nextPiece - 1], view.GetPieceColor(nextPiece), gameOver);
     }
 }

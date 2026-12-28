@@ -30,10 +30,9 @@ public sealed class BlockPuzzleView : MonoBehaviour
     private MaterialPropertyBlock cellProperties;
     private MeshRenderer[,] cells;
     private Color[] cellColors;
-    private GUIStyle gameOverStyle;
-    private bool gameOver;
+    private Vector2 layoutHalfSize;
 
-    internal void Initialize(int width, int height)
+    internal void Initialize(int width, int height, BlockPuzzleHud hud)
     {
         cellProperties = new MaterialPropertyBlock();
         cellColors = new[] { gridColor, iColor, oColor, tColor, sColor, zColor, jColor, lColor };
@@ -56,7 +55,13 @@ public sealed class BlockPuzzleView : MonoBehaviour
                 cells[x, y] = CreateQuad($"Cell {x + 1}, {y + 1}", new Vector3(x, y, 0f), cellSize, cellSize, gridColor);
         }
 
-        Vector3 center = transform.TransformPoint(new Vector3(centerX, centerY, 0f));
+        float outerEdge = 0.5f + borderThickness;
+        Rect boardBounds = Rect.MinMaxRect(-outerEdge, -outerEdge, width - 1 + outerEdge, height - 1 + outerEdge);
+        Rect sidebarBounds = hud.PlaceSidebar(boardBounds);
+        Rect layoutBounds = Rect.MinMaxRect(boardBounds.xMin, Mathf.Min(boardBounds.yMin, sidebarBounds.yMin), sidebarBounds.xMax, boardBounds.yMax);
+        layoutHalfSize = layoutBounds.size * 0.5f;
+
+        Vector3 center = transform.TransformPoint(layoutBounds.center);
         Vector3 cameraPosition = boardCamera.transform.position;
         boardCamera.transform.position = new Vector3(center.x, center.y, cameraPosition.z);
         FitCamera();
@@ -64,14 +69,13 @@ public sealed class BlockPuzzleView : MonoBehaviour
 
     internal void Draw(int[,] lockedCells, Vector2Int[] fallingCells, Vector2Int origin, int piece, bool isGameOver)
     {
-        gameOver = isGameOver;
         for (int y = 0; y < cells.GetLength(1); y++)
         {
             for (int x = 0; x < cells.GetLength(0); x++)
                 SetColor(cells[x, y], cellColors[lockedCells[x, y]]);
         }
 
-        if (gameOver)
+        if (isGameOver)
             return;
 
         foreach (Vector2Int offset in fallingCells)
@@ -79,6 +83,11 @@ public sealed class BlockPuzzleView : MonoBehaviour
             Vector2Int cell = origin + offset;
             SetColor(cells[cell.x, cell.y], cellColors[piece]);
         }
+    }
+
+    internal Color GetPieceColor(int piece)
+    {
+        return cellColors[piece];
     }
 
     private void LateUpdate()
@@ -89,10 +98,9 @@ public sealed class BlockPuzzleView : MonoBehaviour
 
     private void FitCamera()
     {
-        // 창이 좁아져도 판의 가로 폭과 세로 높이가 모두 카메라 안에 들어오게 한다.
-        float margin = borderThickness + cameraPadding;
-        float halfWidth = cells.GetLength(0) * 0.5f + margin;
-        float halfHeight = cells.GetLength(1) * 0.5f + margin;
+        // 창 비율이 바뀌어도 판과 오른쪽 UI가 모두 보이게 한다.
+        float halfWidth = layoutHalfSize.x + cameraPadding;
+        float halfHeight = layoutHalfSize.y + cameraPadding;
         boardCamera.orthographicSize = Mathf.Max(halfHeight, halfWidth / boardCamera.aspect);
     }
 
@@ -116,35 +124,5 @@ public sealed class BlockPuzzleView : MonoBehaviour
     {
         cellProperties.SetColor(BaseColor, color);
         renderer.SetPropertyBlock(cellProperties);
-    }
-
-    private void OnGUI()
-    {
-        if (!gameOver || Event.current.type != EventType.Repaint)
-            return;
-
-        gameOverStyle ??= new GUIStyle(GUI.skin.label)
-        {
-            alignment = TextAnchor.MiddleCenter,
-            fontStyle = FontStyle.Bold,
-            normal = { textColor = Color.white }
-        };
-
-        float screenShortSide = Mathf.Min(Screen.width, Screen.height);
-        gameOverStyle.fontSize = Mathf.Max(12, Mathf.RoundToInt(screenShortSide * 0.055f));
-        float panelWidth = screenShortSide * 0.75f;
-        float panelHeight = screenShortSide * 0.18f;
-        Rect panel = new Rect((Screen.width - panelWidth) * 0.5f, (Screen.height - panelHeight) * 0.5f, panelWidth, panelHeight);
-
-        Color originalColor = GUI.color;
-        GUI.color = new Color(0f, 0f, 0f, 0.55f);
-        GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.whiteTexture);
-        GUI.color = borderColor;
-        GUI.DrawTexture(panel, Texture2D.whiteTexture);
-        GUI.color = boardColor;
-        GUI.DrawTexture(new Rect(panel.x + 2f, panel.y + 2f, panel.width - 4f, panel.height - 4f), Texture2D.whiteTexture);
-        GUI.color = Color.white;
-        GUI.Label(panel, "GAME OVER", gameOverStyle);
-        GUI.color = originalColor;
     }
 }
