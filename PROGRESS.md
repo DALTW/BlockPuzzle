@@ -42,4 +42,6 @@
 
 | 파일 | 역할 |
 |---|---|
+| [Assets/Scripts/BlockPuzzleGame.cs](Assets/Scripts/BlockPuzzleGame.cs) | 블록 생성, 키보드 입력, 낙하, 충돌, 줄 삭제와 게임 종료를 처리한다. |
+| [Assets/Scripts/BlockPuzzleView.cs](Assets/Scripts/BlockPuzzleView.cs) | Quad로 판과 블록을 그리고 카메라 구도와 게임 오버 표시를 담당한다. |
 
