@@ -5,6 +5,8 @@ using UnityEngine.InputSystem;
 [RequireComponent(typeof(BlockPuzzleView), typeof(BlockPuzzleHud))]
 public sealed class BlockPuzzleGame : MonoBehaviour
 {
+    internal event System.Action<long, int> GameEnded;
+
     [Header("Board")]
     [SerializeField, Min(4)] private int width = 10;
     [SerializeField, Min(4)] private int height = 20;
@@ -224,6 +226,11 @@ public sealed class BlockPuzzleGame : MonoBehaviour
 
         SpawnPiece();
         RefreshHud();
+        if (gameOver)
+        {
+            hud.SaveFinalScore(score);
+            GameEnded?.Invoke(score, clearedLines);
+        }
     }
 
     private int ClearFullRows()

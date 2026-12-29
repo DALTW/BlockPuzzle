@@ -16,7 +16,7 @@
 - 작업 문서: [작업 기록](work-logs/YYYY-MM-DD-NN-작업명.md)
 -->
 
-- 없음
+- 없음.
 
 ## 작업 이력
 
@@ -44,5 +44,9 @@
 |---|---|
 | [Assets/Scripts/BlockPuzzleGame.cs](Assets/Scripts/BlockPuzzleGame.cs) | 블록 생성, 키보드 입력, 낙하, 충돌, 줄 삭제, 점수와 게임 상태를 처리한다. |
 | [Assets/Scripts/BlockPuzzleView.cs](Assets/Scripts/BlockPuzzleView.cs) | Quad로 판과 블록을 그리고 판과 오른쪽 UI가 보이도록 카메라를 맞춘다. |
-| [Assets/Scripts/BlockPuzzleHud.cs](Assets/Scripts/BlockPuzzleHud.cs) | 점수, 지운 줄 수, 다음 블록과 결과를 표시하고 다시 시작 버튼을 연결한다. |
+| [Assets/Scripts/BlockPuzzleHud.cs](Assets/Scripts/BlockPuzzleHud.cs) | 점수, 지운 줄 수, 다음 블록과 저장 결과를 표시하고 다시 시작 버튼을 연결한다. |
+| [Assets/Scripts/SupabaseClient.cs](Assets/Scripts/SupabaseClient.cs) | Supabase 연결 확인, 회원가입, 로그인, 점수 등록과 랭킹 조회를 처리한다. |
+| [Assets/Scripts/BlockPuzzleLogin.cs](Assets/Scripts/BlockPuzzleLogin.cs) | 로그인 화면과 상태 메시지, 로그인 뒤 닉네임 표시와 게임 시작을 담당한다. |
+| [Assets/Scripts/BlockPuzzleLeaderboard.cs](Assets/Scripts/BlockPuzzleLeaderboard.cs) | 랭킹 표시, 내 기록 강조, 자동 갱신과 순위 변경 표시를 관리한다. |
+| [Assets/Scripts/BlockPuzzleSave.cs](Assets/Scripts/BlockPuzzleSave.cs) | 로그인한 사용자의 누적 기록을 불러오고 판마다 갱신해 닉네임 아래에 표시한다. |
 

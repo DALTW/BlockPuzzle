@@ -19,6 +19,11 @@ public sealed class BlockPuzzleHud : MonoBehaviour
     [SerializeField] private GameObject resultScreen;
     [SerializeField] private Text finalScore;
     [SerializeField] private Button restartButton;
+    [SerializeField] private Text scoreSaveStatus;
+    [SerializeField] private SupabaseClient supabase;
+    [SerializeField] private BlockPuzzleLeaderboard leaderboard;
+
+    private int scoreSaveVersion;
 
     internal void Initialize(UnityAction restart)
     {
@@ -49,6 +54,31 @@ public sealed class BlockPuzzleHud : MonoBehaviour
         }
 
         DrawPreview(nextShape, nextColor);
+    }
+
+    internal void SaveFinalScore(long score)
+    {
+        int version = ++scoreSaveVersion;
+        if (score == 0)
+        {
+            scoreSaveStatus.text = "0점은 저장하지 않습니다.";
+            leaderboard.Refresh();
+            return;
+        }
+
+        scoreSaveStatus.text = "기록 저장 중…";
+        StartCoroutine(supabase.UploadScore(score, error => ShowScoreSaveResult(version, error)));
+    }
+
+    private void ShowScoreSaveResult(int version, string error)
+    {
+        // 재시작했거나 새 결과 화면을 보고 있으면 이전 판의 응답을 표시하지 않는다.
+        if (version != scoreSaveVersion || !resultScreen.activeSelf)
+            return;
+
+        scoreSaveStatus.text = error == null ? "기록 저장 완료" : $"기록 저장 실패 — {error}";
+        // 저장 응답 뒤에 조회해 이번 판 기록도 랭킹에 반영한다.
+        leaderboard.Refresh();
     }
 
     private void DrawPreview(Vector2Int[] shape, Color color)
